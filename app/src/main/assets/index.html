@@ -154,6 +154,11 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
       <p>You placed 3 wrong numbers and used all your lives.</p>
       <div class="row"><button class="primary" id="restartBtn">Restart game</button><button class="primary alt" id="newBtn2">New game</button></div>
     </div>
+    <div class="overlay" id="readyOverlay">
+      <h2 id="readyTitle">Ready to play?</h2>
+      <p id="readyTxt"></p>
+      <div class="row"><button class="primary" id="readyGo">Start</button><button class="primary alt" id="readyBack">Back to menu</button></div>
+    </div>
     <div class="overlay" id="winOverlay" style="background:color-mix(in srgb,var(--bg) 90%,transparent)">
       <div id="wEmoji" style="font-size:2.6rem"></div>
       <h2 id="wScore"></h2>
@@ -169,8 +174,17 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
     <button id="hintBtn"><span>Show solution</span><span class="dots" id="life"></span></button>
   </div>
   <div class="pad" id="pad"></div>
-  <div class="row"><button class="primary new alt" id="menuBtn">☰ Menu</button><button class="primary new" id="newBtn">New game</button><button class="primary new alt" id="restartTopBtn">Restart game</button><button class="primary new alt" id="solverBtn">Solver lab</button><button class="primary new alt" id="lbBtn">Leaderboard</button></div>
+  <div class="row"><button class="primary new alt" id="menuBtn">Quit</button><button class="primary new" id="newBtn">New game</button><button class="primary new alt" id="restartTopBtn">Restart game</button><button class="primary new alt" id="solverBtn">Solver lab</button><button class="primary new alt" id="lbBtn">Leaderboard</button></div>
 </main>
+<div class="modal" id="quitModal" hidden role="dialog" aria-modal="true" aria-label="Quit game">
+ <div class="mwrap" style="justify-content:center">
+  <h2 style="margin:0">Save this game?</h2>
+  <p class="desc">If you save, it will appear under <b>Resume game</b> on the menu so you can finish it later.</p>
+  <button class="mbtn primary" id="quitSave">Save &amp; quit</button>
+  <button class="mbtn alt" id="quitDiscard">Quit without saving</button>
+  <button class="mbtn alt" id="quitCancel">Keep playing</button>
+ </div>
+</div>
 <div id="splash"><div class="logo" id="logoBox"></div><h1>Sudoku</h1><div class="loadbar"><i></i></div><div class="loadtxt">Loading page…</div></div>
 <section class="screen" id="menu" hidden>
  <div class="mwrap menu">
@@ -278,7 +292,7 @@ function generate(clues,mode){
 }
 
 // ---------- UI ----------
-let flash=new Map(),doneU=new Set(),mile=new Set(),litU=new Set(),won=false,toastT=null,flashT=null,score=0,steps=0,delta=0,deltaT=null,awarded=new Set(),passed=false,winT=null,shown=0,tweenOn=false,lastT=0,whySet=new Set(),whyUnit=new Set();
+let flash=new Map(),doneU=new Set(),mile=new Set(),litU=new Set(),won=false,toastT=null,flashT=null,score=0,steps=0,delta=0,deltaT=null,awarded=new Set(),passed=false,winT=null,shown=0,tweenOn=false,lastT=0,whySet=new Set(),whyUnit=new Set(),ready=false,prevSaveRaw=null,quitWasPaused=false;
 const cells=[];
 for(let i=0;i<81;i++){
   const b=document.createElement("button");
@@ -334,11 +348,12 @@ function render(){
   $("noteBtn").disabled=paused||done;
   $("noteBtn").textContent="Notes: "+(noteMode?"on":"off");
   $("noteBtn").setAttribute("aria-pressed",noteMode);
-  $("overlay").classList.toggle("show",paused&&!done);
+  $("overlay").classList.toggle("show",paused&&!done&&!ready);
+  $("readyOverlay").classList.toggle("show",ready);
   $("overOverlay").classList.toggle("show",over);
   $("lives").innerHTML=[0,1,2].map(i=>'<span class="'+(i<3-mistakes?"":"off")+'">♥</span>').join("");
   $("pauseBtn").textContent=paused?"Resume":"Pause";
-  $("pauseBtn").disabled=done;
+  $("pauseBtn").disabled=done||ready;
   drawScore();
   saveGame();
   scheduleVerify();
@@ -860,7 +875,7 @@ function refreshMenu(){
 }
 function showGame(){$("menu").hidden=true;$("gameMain").hidden=false;inGame=true;}
 function showMenu(){
-  if(inGame)saveGame();
+  $("quitModal").hidden=true;ready=false;
   clearInterval(timer);inGame=false;
   $("gameMain").hidden=true;$("menu").hidden=false;refreshMenu();
 }
@@ -868,15 +883,40 @@ $("logoBox").innerHTML=logoSVG();
 $("menuLogo").innerHTML=logoSVG();
 LEVELS.forEach((l,i)=>{
   const b=document.createElement("button");b.textContent=l.n;
-  b.onclick=()=>{level=i;showGame();newGame();};
+  b.onclick=()=>{prevSaveRaw=getRaw();level=i;showGame();newGame();askReady("new");};
   $("diffPanel").appendChild(b);
 });
 $("mNew").onclick=()=>{$("diffPanel").hidden=!$("diffPanel").hidden;};
-$("mResume").onclick=()=>{if(loadSave())showGame();};
+$("mResume").onclick=()=>{prevSaveRaw=getRaw();if(loadSave()){showGame();askReady("resume");}};
 $("mLb").onclick=()=>{$("lbModal").hidden=false;renderBoard();$("lbHow").innerHTML=howText();};
 $("mSet").onclick=()=>{$("setModal").hidden=false;};
 $("setClose").onclick=()=>{$("setModal").hidden=true;};
-$("menuBtn").onclick=showMenu;
+function getRaw(){try{return localStorage.getItem("sudokuSave");}catch(e){return null;}}
+function restoreRaw(){   // put the saved game back exactly as it was before this session
+  try{if(prevSaveRaw)localStorage.setItem("sudokuSave",prevSaveRaw);else localStorage.removeItem("sudokuSave");}catch(e){}
+}
+function askReady(kind){
+  ready=true;paused=true;clearInterval(timer);
+  const resume=kind==="resume";
+  $("readyTitle").textContent=resume?"Ready to continue?":"Ready to play?";
+  $("readyTxt").textContent=LEVELS[level].n+" · "+(resume?"The timer stays stopped until you tap Continue.":"The timer starts when you tap Start.");
+  $("readyGo").textContent=resume?"Continue":"Start";
+  render();
+}
+$("readyGo").onclick=()=>{ready=false;setPaused(false);};
+$("readyBack").onclick=()=>{restoreRaw();showMenu();};
+function askQuit(){
+  if(!inGame)return;
+  if(ready){$("readyBack").click();return;}
+  if(done||over){showMenu();return;}
+  quitWasPaused=paused;
+  if(!paused)setPaused(true);
+  $("quitModal").hidden=false;
+}
+$("menuBtn").onclick=askQuit;
+$("quitSave").onclick=()=>{saveGame();showMenu();};
+$("quitDiscard").onclick=()=>{restoreRaw();showMenu();};
+$("quitCancel").onclick=()=>{$("quitModal").hidden=true;if(!quitWasPaused)setPaused(false);};
 function saveSettings(){try{localStorage.setItem("sudokuSettings",JSON.stringify(SET));}catch(e){}}
 [["optPeers","peers"],["optSame","same"],["optPause","autoPause"]].forEach(([id,k])=>{
   $(id).checked=!!SET[k];

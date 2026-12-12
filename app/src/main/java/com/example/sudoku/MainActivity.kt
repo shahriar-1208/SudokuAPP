@@ -16,10 +16,11 @@ private const val JS_PAUSE =
 /** Back button: close any open panel, then return to the menu, otherwise exit the app. */
 private const val JS_BACK =
     "(function(){var s=document.getElementById('solver'),l=document.getElementById('lbModal')," +
-    "t=document.getElementById('setModal'),g=document.getElementById('gameMain');" +
+    "t=document.getElementById('setModal'),g=document.getElementById('gameMain'),q=document.getElementById('quitModal');" +
     "if(s&&!s.hidden){document.getElementById('sClose').click();return 'closed';}" +
     "if(l&&!l.hidden){document.getElementById('lbClose').click();return 'closed';}" +
     "if(t&&!t.hidden){document.getElementById('setClose').click();return 'closed';}" +
+    "if(q&&!q.hidden){document.getElementById('quitCancel').click();return 'closed';}" +
     "if(g&&!g.hidden){document.getElementById('menuBtn').click();return 'closed';}" +
     "return 'exit';})();"
 
