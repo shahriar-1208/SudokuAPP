@@ -13,11 +13,14 @@ private const val JS_PAUSE =
     "(function(){var b=document.getElementById('pauseBtn');" +
     "if(b&&!b.disabled&&b.textContent==='Pause'){b.click();}})();"
 
-/** Closes the Solver lab / Leaderboard if open, otherwise tells Kotlin to exit. */
+/** Back button: close any open panel, then return to the menu, otherwise exit the app. */
 private const val JS_BACK =
-    "(function(){var s=document.getElementById('solver'),l=document.getElementById('lbModal');" +
+    "(function(){var s=document.getElementById('solver'),l=document.getElementById('lbModal')," +
+    "t=document.getElementById('setModal'),g=document.getElementById('gameMain');" +
     "if(s&&!s.hidden){document.getElementById('sClose').click();return 'closed';}" +
     "if(l&&!l.hidden){document.getElementById('lbClose').click();return 'closed';}" +
+    "if(t&&!t.hidden){document.getElementById('setClose').click();return 'closed';}" +
+    "if(g&&!g.hidden){document.getElementById('menuBtn').click();return 'closed';}" +
     "return 'exit';})();"
 
 class MainActivity : AppCompatActivity() {

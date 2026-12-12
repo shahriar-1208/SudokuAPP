@@ -94,6 +94,29 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .lbr{border-radius:10px;background:var(--panel);font-variant-numeric:tabular-nums}
 .lbr b{color:var(--blue)}
 .lbr.cur{box-shadow:inset 0 0 0 2px var(--blue)}
+#splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .5s}
+#splash.hide{opacity:0;pointer-events:none}
+.logo svg{width:124px;height:124px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:block}
+.logo.small svg{width:84px;height:84px;border-radius:19px}
+#splash h1,.menu h1{margin:0;font-size:2.5rem;font-weight:600;letter-spacing:.02em}
+.loadbar{width:190px;height:5px;border-radius:99px;background:var(--panel);overflow:hidden}
+.loadbar i{display:block;height:100%;width:0;background:var(--blue);animation:loadfill 2s ease-in-out forwards}
+@keyframes loadfill{to{width:100%}}
+.ld{opacity:0;animation:ldin .35s ease-out forwards}
+@keyframes ldin{to{opacity:1}}
+.loadtxt{color:var(--muted);font-size:.9rem}
+.screen{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:15;display:flex;justify-content:center;align-items:center;padding:14px;padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.menu{max-width:360px;text-align:center;gap:12px}
+.menu .logo{align-self:center}
+.tag{margin:0 0 8px;color:var(--muted)}
+.mbtn{padding:15px;border-radius:14px;font-size:1.05rem;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.mbtn small{font-weight:400;font-size:.78rem;opacity:.85}
+.mbtn:disabled{opacity:.45;cursor:not-allowed}
+.diff{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.diff button{padding:13px;border-radius:12px;background:var(--panel);color:var(--blue);font-weight:600}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel);padding:14px;border-radius:12px;font-size:.95rem}
+.opt input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+.row .primary{padding:10px 16px;font-size:.92rem}
 .scoreline{display:block;font-size:.85rem;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
 .scoreline b{color:var(--ink);font-size:1.05rem}
 .scoreline .d{margin-left:6px;font-weight:700}
@@ -111,7 +134,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </style>
 </head>
 <body>
-<main>
+<main id="gameMain" hidden>
   <div class="levels" id="levels" role="group" aria-label="Difficulty"></div>
   <div class="bar">
     <span><span id="lvlName">Easy</span><span class="lives" id="lives" role="img" aria-label="Lives left"></span><small class="scoreline" id="scoreLine"></small></span>
@@ -144,9 +167,31 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
     <button id="hintBtn"><span>Show solution</span><span class="dots" id="life"></span></button>
   </div>
   <div class="pad" id="pad"></div>
-  <div class="row"><button class="primary new" id="newBtn">New game</button><button class="primary new alt" id="restartTopBtn">Restart game</button><button class="primary new alt" id="solverBtn">Solver lab</button><button class="primary new alt" id="lbBtn">Leaderboard</button></div>
-  <div class="themes" id="themes" role="group" aria-label="Theme"></div>
+  <div class="row"><button class="primary new alt" id="menuBtn">☰ Menu</button><button class="primary new" id="newBtn">New game</button><button class="primary new alt" id="restartTopBtn">Restart game</button><button class="primary new alt" id="solverBtn">Solver lab</button><button class="primary new alt" id="lbBtn">Leaderboard</button></div>
 </main>
+<div id="splash"><div class="logo" id="logoBox"></div><h1>Sudoku</h1><div class="loadbar"><i></i></div><div class="loadtxt">Loading page…</div></div>
+<section class="screen" id="menu" hidden>
+ <div class="mwrap menu">
+  <div class="logo small" id="menuLogo"></div>
+  <h1>Sudoku</h1>
+  <p class="tag">Train your brain, one square at a time.</p>
+  <button class="mbtn primary" id="mNew">New game</button>
+  <div class="diff" id="diffPanel" hidden></div>
+  <button class="mbtn alt" id="mResume">Resume game<small id="mResumeInfo"></small></button>
+  <button class="mbtn alt" id="mLb">Leaderboard</button>
+  <button class="mbtn alt" id="mSet">Settings</button>
+ </div>
+</section>
+<div class="modal" id="setModal" hidden role="dialog" aria-modal="true" aria-label="Settings">
+ <div class="mwrap">
+  <div class="bar"><strong>Settings</strong><button class="pill" id="setClose">Close</button></div>
+  <div class="desc">Theme</div>
+  <div class="themes" id="themes" role="group" aria-label="Theme"></div>
+  <label class="opt"><span>Highlight row, column and box</span><input type="checkbox" id="optPeers"></label>
+  <label class="opt"><span>Highlight matching numbers</span><input type="checkbox" id="optSame"></label>
+  <label class="opt"><span>Pause when I leave the app</span><input type="checkbox" id="optPause"></label>
+ </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal" id="lbModal" hidden role="dialog" aria-modal="true" aria-label="Leaderboard">
  <div class="mwrap">
@@ -255,8 +300,8 @@ function render(){
   cells.forEach((el,i)=>{
     const v=cur[i];let cl="cell r"+Math.floor(i/9)+" c"+(i%9);
     if(paused){el.className=cl;el.textContent="";return;}   // numbers fully removed while paused
-    if(sel>=0&&i!==sel&&peerOf(i,sel))cl+=" peer";
-    if(sv&&v===sv)cl+=" same";
+    if(SET.peers&&sel>=0&&i!==sel&&peerOf(i,sel))cl+=" peer";
+    if(SET.same&&sv&&v===sv)cl+=" same";
     if(i===sel)cl+=" sel";
     if(v&&!given[i])cl+=(v!==sol[i]?" bad":" mine");
     if(won)cl+=" lit";
@@ -289,6 +334,7 @@ function render(){
   $("pauseBtn").textContent=paused?"Resume":"Pause";
   $("pauseBtn").disabled=done;
   drawScore();
+  saveGame();
 }
 function setFlash(m,ms){
   flash=m;clearTimeout(flashT);
@@ -377,7 +423,7 @@ function setPaused(p){
 }
 function startTimer(){
   clearInterval(timer);
-  timer=setInterval(()=>{secs++;$("time").textContent=fmt(secs);},1000);
+  timer=setInterval(()=>{secs++;$("time").textContent=fmt(secs);if(secs%5===0)saveGame();},1000);
 }
 function newGame(){
   const {full,p}=generate(LEVELS[level].c,LEVELS[level].m||0);
@@ -401,7 +447,7 @@ function restartGame(){
 $("restartBtn").onclick=restartGame;
 $("restartTopBtn").onclick=restartGame;
 $("newBtn2").onclick=newGame;
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused&&!done)setPaused(true);});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&inGame&&SET.autoPause&&!paused&&!done)setPaused(true);});
 document.addEventListener("keydown",e=>{
   if(!$("solver").hidden||!$("lbModal").hidden)return;
   if(e.key>="1"&&e.key<="9"){setVal(+e.key);return;}
@@ -698,7 +744,70 @@ THEMES.forEach(t=>{
 let savedSkin="blue";
 try{savedSkin=localStorage.getItem("sudokuSkin")||"blue";}catch(e){}
 setSkin(THEMES.some(t=>t.id===savedSkin)?savedSkin:"blue");
-newGame();
+// ---------- Welcome, menu, settings, save/resume ----------
+let inGame=false,SET={peers:true,same:true,autoPause:true};
+try{Object.assign(SET,JSON.parse(localStorage.getItem("sudokuSettings")||"{}"));}catch(e){}
+function logoSVG(){
+  const d=shuffle([1,2,3,4,5,6,7,8,9]);
+  let s='<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sudoku logo"><rect width="64" height="64" rx="12" style="fill:var(--blue)"/><path d="M21.3 6v52M42.7 6v52M6 21.3h52M6 42.7h52" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>';
+  d.forEach((n,i)=>{s+='<text class="ld" style="animation-delay:'+(i*120+200)+'ms" x="'+(10.7+i%3*21.3)+'" y="'+(17.7+Math.floor(i/3)*21.3)+'" font-family="Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" fill="#fff">'+n+'</text>';});
+  return s+'</svg>';
+}
+function readSave(){try{return JSON.parse(localStorage.getItem("sudokuSave")||"null");}catch(e){return null;}}
+function saveGame(){
+  try{
+    if(!inGame||!cur.length)return;
+    if(done||over){localStorage.removeItem("sudokuSave");return;}
+    let total=0,ok=0;cur.forEach((v,i)=>{if(!given[i]){total++;if(v===sol[i])ok++;}});
+    localStorage.setItem("sudokuSave",JSON.stringify({level,sol,cur,given,hinted,notes,secs,lives,mistakes,steps,score,awarded:[...awarded],noteMode,pct:total?Math.round(ok/total*100):0}));
+  }catch(e){}
+}
+function loadSave(){
+  const s=readSave();if(!s)return false;
+  level=s.level;sol=s.sol;cur=s.cur;given=s.given;hinted=s.hinted;notes=s.notes;
+  initUnits();
+  secs=s.secs;lives=s.lives;mistakes=s.mistakes;steps=s.steps;score=s.score;shown=s.score;awarded=new Set(s.awarded);noteMode=s.noteMode;
+  paused=false;done=false;over=false;won=false;sel=-1;
+  let total=0,ok=0;cur.forEach((v,i)=>{if(!given[i]){total++;if(v===sol[i])ok++;}});
+  const pct=total?ok/total*100:100;[25,50,75,100].forEach(m=>{if(pct>=m)mile.add(m);});
+  $("time").textContent=fmt(secs);$("msg").textContent="";$("msg").className="msg";
+  startTimer();render();return true;
+}
+function refreshMenu(){
+  const s=readSave();
+  $("mResume").disabled=!s;
+  $("mResumeInfo").textContent=s?LEVELS[s.level].n+" · "+fmt(s.secs)+" · "+s.pct+"% solved":"No game in progress";
+  $("diffPanel").hidden=true;
+}
+function showGame(){$("menu").hidden=true;$("gameMain").hidden=false;inGame=true;}
+function showMenu(){
+  if(inGame)saveGame();
+  clearInterval(timer);inGame=false;
+  $("gameMain").hidden=true;$("menu").hidden=false;refreshMenu();
+}
+$("logoBox").innerHTML=logoSVG();
+$("menuLogo").innerHTML=logoSVG();
+LEVELS.forEach((l,i)=>{
+  const b=document.createElement("button");b.textContent=l.n;
+  b.onclick=()=>{level=i;showGame();newGame();};
+  $("diffPanel").appendChild(b);
+});
+$("mNew").onclick=()=>{$("diffPanel").hidden=!$("diffPanel").hidden;};
+$("mResume").onclick=()=>{if(loadSave())showGame();};
+$("mLb").onclick=()=>{$("lbModal").hidden=false;renderBoard();$("lbHow").innerHTML=howText();};
+$("mSet").onclick=()=>{$("setModal").hidden=false;};
+$("setClose").onclick=()=>{$("setModal").hidden=true;};
+$("menuBtn").onclick=showMenu;
+function saveSettings(){try{localStorage.setItem("sudokuSettings",JSON.stringify(SET));}catch(e){}}
+[["optPeers","peers"],["optSame","same"],["optPause","autoPause"]].forEach(([id,k])=>{
+  $(id).checked=!!SET[k];
+  $(id).onchange=e=>{SET[k]=e.target.checked;saveSettings();if(inGame)render();};
+});
+setTimeout(()=>{
+  $("menu").hidden=false;refreshMenu();
+  $("splash").classList.add("hide");
+  setTimeout(()=>$("splash").remove(),600);
+},2200);
 </script>
 </body>
 </html>
